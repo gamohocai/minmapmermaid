@@ -87,6 +87,9 @@ export interface C4Boundary {
   image: C4Image;
 }
 
+/** A relationship endpoint: shapes and boundaries share the geometry used to draw relations. */
+export type C4Element = C4Shape | C4Boundary;
+
 export interface C4Rel {
   /** The parser may set additional keys via `{ key: value }` shaped arguments. */
   [key: string]: unknown;

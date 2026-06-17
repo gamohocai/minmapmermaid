@@ -14,7 +14,15 @@ import type { Diagram } from '../../Diagram.js';
 import type { C4DiagramConfig } from '../../config.type.js';
 import type { SVG } from '../../diagram-api/types.js';
 import type { TextDimensionConfig } from '../../types.js';
-import type { C4Boundary, C4DrawConfig, C4Font, C4Rel, C4Shape, C4Text } from './c4Types.js';
+import type {
+  C4Boundary,
+  C4DrawConfig,
+  C4Element,
+  C4Font,
+  C4Rel,
+  C4Shape,
+  C4Text,
+} from './c4Types.js';
 
 type C4DB = typeof c4Db;
 
@@ -415,7 +423,7 @@ class Point {
  * 2.4. fourth quadrant: the case where the line intersects the left side of the rectangle; the case where it intersects the upper side of the rectangle
  *
  */
-const getIntersectPoint = function (fromNode: C4Shape, endPoint: Point): Point | null {
+const getIntersectPoint = function (fromNode: C4Element, endPoint: Point): Point | null {
   const x1 = fromNode.x;
 
   const y1 = fromNode.y;
@@ -483,7 +491,7 @@ const getIntersectPoint = function (fromNode: C4Shape, endPoint: Point): Point |
   return returnPoint;
 };
 
-const getIntersectPoints = function (fromNode: C4Shape, endNode: C4Shape) {
+const getIntersectPoints = function (fromNode: C4Element, endNode: C4Element) {
   const endIntersectPoint = { x: 0, y: 0 };
   endIntersectPoint.x = endNode.x + endNode.width / 2;
   endIntersectPoint.y = endNode.y + endNode.height / 2;
@@ -498,7 +506,7 @@ const getIntersectPoints = function (fromNode: C4Shape, endNode: C4Shape) {
 export const drawRels = function (
   diagram: SVG,
   rels: C4Rel[],
-  getC4ShapeObj: (alias: string) => C4Shape | undefined,
+  getC4ShapeObj: (alias: string) => C4Element | undefined,
   diagObj: Diagram,
   diagramId: string
 ) {

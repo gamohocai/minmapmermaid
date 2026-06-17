@@ -108,4 +108,19 @@ System(SystemAA, "Internet Banking System")
       },
     });
   });
+
+  // Regression test for #4864: relations may target a boundary, so getC4Shape must resolve
+  // boundary aliases as well as shape aliases (the renderer uses it to find rel endpoints).
+  it('should resolve a boundary alias as a relation endpoint', function () {
+    c4.parser.parse(`C4Context
+${macroName}(b1, "BankBoundary") {
+System(SystemAA, "Internet Banking System")
+}
+Rel(b1, SystemAA, "Contains")`);
+
+    const yy = c4.parser.yy;
+    expect(yy.getC4Shape('b1')).toMatchObject({ alias: 'b1' });
+    expect(yy.getC4Shape('SystemAA')).toMatchObject({ alias: 'SystemAA' });
+    expect(yy.getC4Shape('missing')).toBeUndefined();
+  });
 });

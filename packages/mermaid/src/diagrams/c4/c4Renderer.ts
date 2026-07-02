@@ -535,7 +535,9 @@ export const drawRels = function (
     const fromNode = getC4ShapeObj(rel.from);
     const endNode = getC4ShapeObj(rel.to);
     if (!fromNode || !endNode) {
-      throw new Error(`C4 rel "${rel.from}" -> "${rel.to}" references an unknown shape`);
+      throw new Error(
+        `C4 rel "${rel.from}" -> "${rel.to}" references an unknown shape or boundary`
+      );
     }
     const points = getIntersectPoints(fromNode, endNode);
     if (!points.startPoint || !points.endPoint) {

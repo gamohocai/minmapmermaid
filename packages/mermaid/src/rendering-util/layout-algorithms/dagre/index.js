@@ -823,7 +823,9 @@ export const measureDagreLayout = async (data4Layout, { element, preparedLayout 
   // (subGraphTitleMargin), like nodeSpacing/rankSpacing. Defaults to the global
   // value, so diagrams that do not set it are unaffected.
   const layoutTitleMargin = data4Layout.config?.flowchart?.subGraphTitleMargin;
-  if (layoutTitleMargin) {
+  // `!== undefined` so an explicit diagram-level 0 opts out of a global margin
+  // instead of silently falling through to it.
+  if (layoutTitleMargin !== undefined) {
     siteConfig.flowchart = { ...siteConfig.flowchart, subGraphTitleMargin: layoutTitleMargin };
   }
   const measuredLayout = await measureDagreGraph({

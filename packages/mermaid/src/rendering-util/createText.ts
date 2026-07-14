@@ -30,6 +30,44 @@ function applyStyle<T extends Element>(
 // We assume that nobody will want to create labels larger than 16384 pixels wide
 const maxSafeSizeForWidth = 16384;
 
+/**
+ * For HTML labels built with `deferMeasure`, the div + intended width are stashed
+ * here so a batched measure pass can size them later. Deferring the measurement
+ * lets a caller build every label first and then read all sizes in one go,
+ * collapsing the per-label forced reflow that dominates large-diagram rendering.
+ */
+const deferredHtmlLabels = new WeakMap<
+  SVGForeignObjectElement,
+  { div: HTMLDivElement; width: number }
+>();
+
+/**
+ * The display/width fix that switches a label which exactly hit its max-width
+ * from a single nowrap table-cell to a wrapping table. Extracted so both the
+ * inline path (in `addHtmlSpan`) and the batched measure pass can apply it.
+ */
+function applyHtmlLabelWidthFix(div: HTMLDivElement, width: number): void {
+  if (div.getBoundingClientRect().width === width) {
+    div.style.display = 'table';
+    div.style.whiteSpace = 'break-spaces';
+    div.style.width = width + 'px';
+  }
+}
+
+/**
+ * Apply the deferred width fix for a foreignObject label built with
+ * `deferMeasure`. Reads the div's size and, if it hit the max-width exactly,
+ * switches it to a wrapping table. No-op for normally-measured labels. The
+ * batched measure pass (see `measureNodeLabel` in shapes/util.ts) calls this
+ * before reading each label's final size.
+ */
+export function finalizeDeferredHtmlLabel(fo: SVGForeignObjectElement): void {
+  const deferred = deferredHtmlLabels.get(fo);
+  if (deferred) {
+    applyHtmlLabelWidthFix(deferred.div, deferred.width);
+  }
+}
+
 async function addHtmlSpan(
   element: D3Selection<SVGGElement>,
   node: { label: string; labelStyle: string; isNode: boolean },
@@ -37,7 +75,11 @@ async function addHtmlSpan(
   classes: string,
   addBackground = false,
   // TODO: Make config mandatory
-  config: MermaidConfig = getConfig()
+  config: MermaidConfig = getConfig(),
+  // When true, skip the immediate getBoundingClientRect + width fix and stash the
+  // div for a later batched measure. Off by default, so every existing caller is
+  // unchanged.
+  deferMeasure = false
 ) {
   const fo = element.append('foreignObject');
   // This is not the final width but used in order to make sure the foreign
@@ -68,15 +110,121 @@ async function addHtmlSpan(
     div.attr('class', 'labelBkg');
   }
 
-  let bbox = div.node()!.getBoundingClientRect();
-  if (bbox.width === width) {
-    div.style('display', 'table');
-    div.style('white-space', 'break-spaces');
-    div.style('width', width + 'px');
-    bbox = div.node()!.getBoundingClientRect();
+  if (deferMeasure) {
+    // Build only; the caller measures (and applies the width fix) in a batch.
+    deferredHtmlLabels.set(fo.node()!, { div: div.node()!, width });
+  } else {
+    applyHtmlLabelWidthFix(div.node()!, width);
   }
 
   return fo.node()!;
+}
+
+const XHTML_NS = 'http://www.w3.org/1999/xhtml';
+
+/**
+ * Escape a string for use inside an HTML/SVG attribute value. Single quotes are
+ * escaped too so the result is safe in both double- and single-quoted attributes
+ * (the assembled markup uses double quotes today, but this keeps it robust).
+ */
+export function escapeAttr(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/**
+ * Run the shared HTML-label text pipeline (markdown/HTML conversion, entity decode,
+ * icon substitution, KaTeX escaping) and return the `{ label, labelStyle, isNode }`
+ * node consumed by {@link addHtmlSpan} and {@link htmlLabelMarkup}. Extracted so the
+ * per-element and batched-markup label paths process text identically.
+ */
+async function prepareHtmlLabelNode(
+  text: string,
+  markdown: boolean,
+  style: string,
+  isNode: boolean,
+  config?: MermaidConfig
+): Promise<{ label: string; labelStyle: string; isNode: boolean }> {
+  const convert = () => (markdown ? markdownToHTML(text, config) : nonMarkdownToHTML(text));
+  const htmlText =
+    injected.profiling && profiler.tickSync ? profiler.tickSync('markdown', convert) : convert();
+  const decode = () => decodeEntities(htmlText);
+  const decoded =
+    injected.profiling && profiler.tickSync ? profiler.tickSync('decode', decode) : decode();
+  const decodedReplacedText = await replaceIconSubstring(decoded, config);
+  // for Katex the text could contain escaped characters, \\relax -> \relax
+  const inputForKatex = text.replace(/\\\\/g, '\\');
+  return {
+    isNode,
+    label: hasKatex(text) ? inputForKatex : decodedReplacedText,
+    labelStyle: style.replace('fill:', 'color:'),
+  };
+}
+
+/**
+ * The string form of {@link addHtmlSpan}: returns the `<foreignObject>` markup for a
+ * prepared label node so many labels can be assembled into one string and parsed by
+ * the browser in a single `insertAdjacentHTML` — far cheaper than building each
+ * foreignObject/div/span with the DOM API. Output matches addHtmlSpan's.
+ */
+export async function htmlLabelMarkup(
+  text: string,
+  {
+    markdown = true,
+    isNode = true,
+    classes = '',
+    style = '',
+    width = 200,
+    addSvgBackground = false,
+  }: {
+    markdown?: boolean;
+    isNode?: boolean;
+    classes?: string;
+    style?: string;
+    width?: number;
+    addSvgBackground?: boolean;
+  } = {},
+  config: MermaidConfig = getConfig()
+): Promise<string> {
+  const node = await prepareHtmlLabelNode(text, markdown, style, isNode, config);
+  const size = `${Math.min(10 * width, maxSafeSizeForWidth)}px`;
+  const sanitizedLabel = hasKatex(node.label)
+    ? await renderKatexSanitized(node.label.replace(common.lineBreakRegex, '\n'), config)
+    : sanitizeText(node.label, config);
+  const labelClass = node.isNode ? 'nodeLabel' : 'edgeLabel';
+  const divStyle = [
+    node.labelStyle || '',
+    'display: table-cell',
+    'white-space: nowrap',
+    'line-height: 1.5',
+    ...(width !== Number.POSITIVE_INFINITY ? [`max-width: ${width}px`, 'text-align: center'] : []),
+  ]
+    .filter(Boolean)
+    .join('; ');
+  const divClass = addSvgBackground ? ' class="labelBkg"' : '';
+  const spanStyle = node.labelStyle ? ` style="${escapeAttr(node.labelStyle)}"` : '';
+  return (
+    `<foreignObject width="${size}" height="${size}">` +
+    `<div xmlns="${XHTML_NS}" style="${escapeAttr(divStyle)}"${divClass}>` +
+    `<span class="${escapeAttr(`${labelClass} ${classes}`)}"${spanStyle}>${sanitizedLabel}</span>` +
+    `</div></foreignObject>`
+  );
+}
+
+/**
+ * Register a foreignObject built from markup (see {@link htmlLabelMarkup}) so the
+ * batched measure pass can apply the same deferred width fix as addHtmlSpan.
+ */
+export function registerDeferredHtmlLabel(
+  fo: SVGForeignObjectElement,
+  div: HTMLDivElement,
+  width: number
+): void {
+  deferredHtmlLabels.set(fo, { div, width });
 }
 
 /**
@@ -313,6 +461,11 @@ export const createText = async (
      */
     width = 200,
     addSvgBackground = false,
+    /**
+     * Build the (HTML) label but skip measuring it inline, so a caller can batch
+     * the measurement of many labels and avoid a forced reflow per label.
+     */
+    deferMeasure = false,
   } = {},
   config?: MermaidConfig
 ) => {
@@ -329,19 +482,16 @@ export const createText = async (
   );
   if (useHtmlLabels) {
     // TODO: addHtmlLabel accepts a labelStyle. Do we possibly have that?
-
-    const htmlText = markdown ? markdownToHTML(text, config) : nonMarkdownToHTML(text);
-    const decodedReplacedText = await replaceIconSubstring(decodeEntities(htmlText), config);
-
-    //for Katex the text could contain escaped characters, \\relax that should be transformed to \relax
-    const inputForKatex = text.replace(/\\\\/g, '\\');
-
-    const node = {
-      isNode,
-      label: hasKatex(text) ? inputForKatex : decodedReplacedText,
-      labelStyle: style.replace('fill:', 'color:'),
-    };
-    const vertexNode = await addHtmlSpan(el, node, width, classes, addSvgBackground, config);
+    const node = await prepareHtmlLabelNode(text, markdown, style, isNode, config);
+    const vertexNode = await addHtmlSpan(
+      el,
+      node,
+      width,
+      classes,
+      addSvgBackground,
+      config,
+      deferMeasure
+    );
     return vertexNode;
   } else {
     //sometimes the user might add br tags with 1 or more spaces in between, so we need to replace them with <br/>

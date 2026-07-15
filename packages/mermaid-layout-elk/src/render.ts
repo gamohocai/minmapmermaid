@@ -62,6 +62,17 @@ interface ElkSubgraphConfig {
   nodePlacementStrategy?: string;
 }
 
+interface ElkSpacingConfig {
+  nodeSpacing?: number;
+  rankSpacing?: number;
+}
+
+interface MermaidSpacingConfig {
+  flowchart?: ElkSpacingConfig;
+  nodeSpacing?: number;
+  rankSpacing?: number;
+}
+
 interface ElkPreparedLayout {
   algorithm?: string;
 }
@@ -107,6 +118,9 @@ const ARROW_MAP: Record<string, [string, string]> = {
   double_arrow_circle: ['arrow_circle', 'arrow_circle'],
 };
 const DEFAULT_NODE_PLACEMENT_ALIGNMENT = 'NONE';
+const DEFAULT_FLOWCHART_NODE_SPACING = 50;
+const DEFAULT_FLOWCHART_RANK_SPACING = 100;
+const DEFAULT_LAYOUT_RANK_SPACING = 50;
 
 export function dir2ElkDirection(dir: unknown): 'RIGHT' | 'LEFT' | 'DOWN' | 'UP' {
   switch (dir) {
@@ -127,10 +141,11 @@ export function dir2ElkDirection(dir: unknown): 'RIGHT' | 'LEFT' | 'DOWN' | 'UP'
 export function buildSubgraphLayoutOptions(
   node: { dir?: string },
   elkConfig: ElkSubgraphConfig | undefined,
-  algorithm: string | undefined
+  algorithm: string | undefined,
+  spacingConfig: ElkSpacingConfig = {}
 ): Record<string, unknown> {
   const layoutOptions: Record<string, unknown> = {
-    'spacing.baseValue': 30,
+    ...buildElkSpacingOptions(spacingConfig, 30),
     'nodeLabels.placement': '[H_CENTER V_TOP, INSIDE]',
     'elk.layered.mergeEdges': elkConfig?.mergeEdges,
     'nodePlacement.strategy': elkConfig?.nodePlacementStrategy,
@@ -143,6 +158,39 @@ export function buildSubgraphLayoutOptions(
     layoutOptions['elk.hierarchyHandling'] = 'SEPARATE_CHILDREN';
   }
   return layoutOptions;
+}
+
+function getElkSpacingConfig(data4Layout: LayoutData): ElkSpacingConfig {
+  const config = data4Layout.config as MermaidSpacingConfig | undefined;
+
+  const nodeSpacing = config?.nodeSpacing ?? config?.flowchart?.nodeSpacing;
+  const rankSpacing = config?.rankSpacing ?? config?.flowchart?.rankSpacing;
+
+  return {
+    nodeSpacing: nodeSpacing === DEFAULT_FLOWCHART_NODE_SPACING ? undefined : nodeSpacing,
+    rankSpacing:
+      rankSpacing === DEFAULT_FLOWCHART_RANK_SPACING || rankSpacing === DEFAULT_LAYOUT_RANK_SPACING
+        ? undefined
+        : rankSpacing,
+  };
+}
+
+function buildElkSpacingOptions(
+  { nodeSpacing, rankSpacing }: ElkSpacingConfig,
+  defaultBaseValue: number
+): Record<string, unknown> {
+  const options: Record<string, unknown> = {
+    'spacing.baseValue': rankSpacing ?? nodeSpacing ?? defaultBaseValue,
+  };
+
+  if (nodeSpacing !== undefined) {
+    options['spacing.nodeNode'] = nodeSpacing;
+  }
+  if (rankSpacing !== undefined) {
+    options['spacing.nodeNodeBetweenLayers'] = rankSpacing;
+  }
+
+  return options;
 }
 
 /**
@@ -407,7 +455,7 @@ function createRootElkGraph(data4Layout: LayoutData, algorithm: string | undefin
         data4Layout.config.elk?.nodePlacementAlignment ?? DEFAULT_NODE_PLACEMENT_ALIGNMENT,
       'elk.layered.mergeEdges': data4Layout.config.elk?.mergeEdges,
       'elk.direction': 'DOWN',
-      'spacing.baseValue': 40,
+      ...buildElkSpacingOptions(getElkSpacingConfig(data4Layout), 40),
       'elk.layered.crossingMinimization.forceNodeModelOrder':
         data4Layout.config.elk?.forceNodeModelOrder,
       'elk.layered.considerModelOrder.strategy': data4Layout.config.elk?.considerModelOrder,
@@ -608,6 +656,8 @@ function configureSubgraphNodes(
   parentLookupDb: TreeData,
   elkContext: ElkLayoutContext
 ): void {
+  const spacingConfig = getElkSpacingConfig(data4Layout);
+
   data4Layout.nodes.forEach((n) => {
     const node = nodeDb[n.id];
     if (!node || parentLookupDb.childrenById[node.id] === undefined) {
@@ -625,7 +675,8 @@ function configureSubgraphNodes(
     node.layoutOptions = buildSubgraphLayoutOptions(
       node,
       data4Layout.config.elk,
-      elkContext.algorithm
+      elkContext.algorithm,
+      spacingConfig
     );
     delete node.x;
     delete node.y;

@@ -3,6 +3,7 @@ import type { D3Selection, MaybePromise } from '../../types.js';
 import type { Node, ShapeRenderOptions } from '../types.js';
 import { anchor } from './shapes/anchor.js';
 import { bowTieRect } from './shapes/bowTieRect.js';
+import { bucket } from './shapes/bucket.js';
 import { collapsedGroup } from './shapes/collapsedGroup.js';
 import { block_arrow } from './shapes/blockArrow.js';
 import { card } from './shapes/card.js';
@@ -151,6 +152,13 @@ export const shapesDefs = [
     description: 'Folder or directory',
     aliases: ['directory'],
     handler: folder,
+  },
+  {
+    semanticName: 'Bucket',
+    name: 'Bucket',
+    shortName: 'bucket',
+    description: 'Object storage bucket',
+    handler: bucket,
   },
   {
     semanticName: 'Start',

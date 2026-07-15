@@ -82,13 +82,38 @@ export class ClassDB implements DiagramDB {
     let genericType = '';
     let className = id;
 
-    if (id.indexOf('~') > 0) {
-      const split = id.split('~');
-      className = sanitizeText(split[0]);
-      genericType = sanitizeText(split[1]);
+    const firstTilde = id.indexOf('~');
+    if (firstTilde > 0) {
+      className = sanitizeText(id.substring(0, firstTilde));
+      // Everything between the first and last tilde is the (possibly nested)
+      // generic type, e.g. `List~List~Person~~` -> `List<Person>`.
+      const innerType = id.substring(firstTilde + 1, id.lastIndexOf('~'));
+      genericType = this.formatGenericType(sanitizeText(innerType));
     }
 
     return { className: className, type: genericType };
+  }
+
+  /**
+   * Convert mermaid's `~`-delimited generic notation to angle brackets, with
+   * support for nested and sibling generics, e.g. `List~Person~` becomes
+   * `List&lt;Person&gt;` and `List~K~,List~V~` becomes
+   * `List&lt;K&gt;,List&lt;V&gt;`. A `~` opens a generic when it is followed by
+   * a word character and otherwise closes one, mirroring the lexer. Angle
+   * brackets are emitted as HTML entities to match how class labels are escaped
+   * elsewhere in this file.
+   */
+  private formatGenericType(type: string): string {
+    let result = '';
+    for (let i = 0; i < type.length; i++) {
+      const char = type[i];
+      if (char === '~') {
+        result += /\w/.test(type[i + 1] ?? '') ? '&lt;' : '&gt;';
+      } else {
+        result += char;
+      }
+    }
+    return result;
   }
 
   public setClassLabel(_id: string, label: string) {

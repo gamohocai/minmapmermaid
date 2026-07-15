@@ -20,6 +20,7 @@ import { dividedRectangle } from './shapes/dividedRect.js';
 import { doublecircle } from './shapes/doubleCircle.js';
 import { filledCircle } from './shapes/filledCircle.js';
 import { flippedTriangle } from './shapes/flippedTriangle.js';
+import { folder } from './shapes/folder.js';
 import { forkJoin } from './shapes/forkJoin.js';
 import { halfRoundedRectangle } from './shapes/halfRoundedRectangle.js';
 import { hexagon } from './shapes/hexagon.js';
@@ -142,6 +143,14 @@ export const shapesDefs = [
     description: 'Data flow diagram data store',
     aliases: ['data-store'],
     handler: datastore,
+  },
+  {
+    semanticName: 'Folder',
+    name: 'Folder',
+    shortName: 'folder',
+    description: 'Folder or directory',
+    aliases: ['directory'],
+    handler: folder,
   },
   {
     semanticName: 'Start',

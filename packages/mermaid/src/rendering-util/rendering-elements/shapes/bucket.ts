@@ -30,7 +30,7 @@ export async function bucket<T extends SVGGraphicsElement>(
     `L${-bottomW / 2},${bottomY}`,
     `A${bottomW / 2},${rimRy} 0 0 0 ${bottomW / 2},${bottomY}`,
     `L${w / 2},${topY}`,
-    `A${w / 2},${rimRy} 0 0 1 ${-w / 2},${topY}`,
+    `A${w / 2},${rimRy} 0 0 0 ${-w / 2},${topY}`,
     `Z`,
   ].join(' ');
 

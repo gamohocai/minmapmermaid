@@ -48,23 +48,14 @@ const DB_SHAPES = new Set([
 
 // Structurizr-style shape keywords accepted via $shape, $sprite or $tags.
 const SHAPE_KEYWORDS: Record<string, ShapeID> = {
-  person: 'c4-person',
+  person: 'person',
   box: 'rounded',
   rounded: 'rounded',
-  folder: 'c4-folder',
-  directory: 'c4-folder',
-  cylinder: 'c4-database',
-  database: 'c4-database',
-  db: 'c4-database',
-  queue: 'c4-queue',
-  pipe: 'c4-queue',
-  bucket: 'c4-bucket',
-  blob: 'c4-bucket',
-  s3: 'c4-bucket',
-  terminal: 'c4-terminal',
-  console: 'c4-terminal',
-  browser: 'c4-browser',
-  spa: 'c4-browser',
+  cylinder: 'cylinder',
+  database: 'cylinder',
+  db: 'cylinder',
+  queue: 'h-cyl',
+  pipe: 'h-cyl',
   component: 'fr-rect',
 };
 
@@ -90,13 +81,13 @@ export const resolveNodeShape = (shape: C4ShapeLike): ShapeID => {
   }
   const typeC4Shape = shape.typeC4Shape.text;
   if (typeC4Shape === 'person' || typeC4Shape === 'external_person') {
-    return 'c4-person';
+    return 'person';
   }
   if (DB_SHAPES.has(typeC4Shape)) {
-    return 'c4-database';
+    return 'cylinder';
   }
   if (QUEUE_SHAPES.has(typeC4Shape)) {
-    return 'c4-queue';
+    return 'h-cyl';
   }
   return 'rounded';
 };
@@ -116,23 +107,14 @@ const stereotypeLabel = (typeC4Shape: string): string => {
 
 const isExternal = (typeC4Shape: string): boolean => typeC4Shape.startsWith('external_');
 
+// Structurizr-style type line, e.g. `[Container: Node.js]`.
+const stereotypeText = (shape: C4ShapeLike): string => {
+  const stereotype = stereotypeLabel(shape.typeC4Shape.text);
+  return shape.techn?.text ? `[${stereotype}: ${shape.techn.text}]` : `[${stereotype}]`;
+};
+
 const escapeHtml = (txt: string): string =>
   txt.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-
-const buildNodeLabel = (shape: C4ShapeLike): string => {
-  const stereotype = stereotypeLabel(shape.typeC4Shape.text);
-  const type = shape.techn?.text
-    ? `[${escapeHtml(stereotype)}: ${escapeHtml(shape.techn.text)}]`
-    : `[${escapeHtml(stereotype)}]`;
-  const lines: string[] = [
-    `<b>${escapeHtml(shape.label.text)}</b>`,
-    `<span class="c4-type">${type}</span>`,
-  ];
-  if (shape.descr?.text) {
-    lines.push(`<span class="c4-descr">${escapeHtml(shape.descr.text)}</span>`);
-  }
-  return lines.join('<br/>');
-};
 
 /** A C4 relationship label: bold name, then optional `[technology]` and description. */
 export const buildEdgeLabel = (rel: { label: C4Text; techn?: C4Text; descr?: C4Text }): string => {
@@ -184,29 +166,40 @@ const elementCssStyles = (shape: C4ShapeLike, palette: Record<string, unknown>):
 /**
  * Converts a legacy C4 shape into a unified-renderer Node. `palette` is the
  * legacy c4 draw config (it carries the `<type>_bg_color` keys and `background`).
+ * `elementWidth` is the target shape width (`c4.width`); the label helper
+ * derives its own text-wrapping width from it.
  */
 export const buildC4Node = (
   shape: C4ShapeLike,
   palette: Record<string, unknown>,
   padding: number,
   look: string,
-  wrappingWidth: number
+  elementWidth: number
 ): NonClusterNode => {
   const typeC4Shape = shape.typeC4Shape.text;
   const cssClasses = ['c4-shape', `c4-${typeC4Shape}`];
   if (isExternal(typeC4Shape)) {
     cssClasses.push('c4-external');
   }
+  const nodeShape = resolveNodeShape(shape);
+  const cssStyles = elementCssStyles(shape, palette);
+  if (nodeShape === 'rounded' || nodeShape === 'fr-rect') {
+    // Inline so it wins over the shape's default corner radius.
+    cssStyles.push('rx:12px', 'ry:12px');
+  }
   return {
     id: shape.alias,
-    label: buildNodeLabel(shape),
+    label: shape.label.text,
+    stereotype: stereotypeText(shape),
+    description: shape.descr?.text ? [shape.descr.text] : undefined,
     labelType: 'string',
     isGroup: false,
-    shape: resolveNodeShape(shape),
+    shape: nodeShape,
     cssClasses: cssClasses.join(' '),
-    cssStyles: elementCssStyles(shape, palette),
+    cssStyles,
     padding,
     look,
-    width: wrappingWidth,
+    useHtmlLabels: false,
+    width: elementWidth,
   };
 };

@@ -138,4 +138,42 @@ describe('C4 diagram', () => {
       {}
     );
   });
+  it('C4.7 should apply per-element font config (personFontFamily, personFontSize)', () => {
+    imgSnapshotTest(
+      [
+        { fontFamily: 'courier', fontSize: 14 },
+        { fontFamily: 'serif', fontSize: 24 },
+      ].map(
+        ({ fontFamily, fontSize }) => `---
+title: personFontFamily=${fontFamily} personFontSize=${fontSize}
+config:
+  c4:
+    personFontFamily: ${fontFamily}
+    personFontSize: ${fontSize}
+---
+C4Context
+      Person(customerA, "Banking Customer A", "A customer of the bank.")
+      System(SystemAA, "Internet Banking System", "Allows customers to view information.")
+      Rel(customerA, SystemAA, "Uses")
+      `
+      ),
+      {}
+    );
+  });
+  it('C4.8 should keep element text on one line when c4.width is large enough', () => {
+    imgSnapshotTest(
+      [216, 4000].map(
+        (width) => `---
+title: c4.width=${width}
+config:
+  c4:
+    width: ${width}
+---
+C4Context
+      System(s, "System", "A long description that wraps at the default width and stays on one line when the width is large")
+      `
+      ),
+      {}
+    );
+  });
 });

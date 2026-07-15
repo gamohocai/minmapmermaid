@@ -6,10 +6,12 @@ import { bowTieRect } from './shapes/bowTieRect.js';
 import { bucket } from './shapes/bucket.js';
 import { collapsedGroup } from './shapes/collapsedGroup.js';
 import { block_arrow } from './shapes/blockArrow.js';
+import { browser } from './shapes/browser.js';
 import { card } from './shapes/card.js';
 import { choice } from './shapes/choice.js';
 import { circle } from './shapes/circle.js';
 import { composite } from './shapes/composite.js';
+import { consoleWindow } from './shapes/console.js';
 import { crossedCircle } from './shapes/crossedCircle.js';
 import { curlyBraceLeft } from './shapes/curlyBraceLeft.js';
 import { curlyBraceRight } from './shapes/curlyBraceRight.js';
@@ -159,6 +161,13 @@ export const shapesDefs = [
     shortName: 'bucket',
     description: 'Object storage bucket',
     handler: bucket,
+  },
+  {
+    semanticName: 'Console',
+    name: 'Console (terminal window)',
+    shortName: 'console',
+    description: 'Terminal or console window',
+    handler: consoleWindow,
   },
   {
     semanticName: 'Start',

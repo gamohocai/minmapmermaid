@@ -170,6 +170,13 @@ export const shapesDefs = [
     handler: consoleWindow,
   },
   {
+    semanticName: 'Browser',
+    name: 'Browser',
+    shortName: 'browser',
+    description: 'Browser window',
+    handler: browser,
+  },
+  {
     semanticName: 'Start',
     name: 'Circle',
     shortName: 'circle',

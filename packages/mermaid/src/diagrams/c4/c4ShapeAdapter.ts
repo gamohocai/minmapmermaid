@@ -114,7 +114,12 @@ const stereotypeText = (shape: C4ShapeLike): string => {
 };
 
 const escapeHtml = (txt: string): string =>
-  txt.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+  txt
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
 
 /** A C4 relationship label: bold name, then optional `[technology]` and description. */
 export const buildEdgeLabel = (rel: { label: C4Text; techn?: C4Text; descr?: C4Text }): string => {

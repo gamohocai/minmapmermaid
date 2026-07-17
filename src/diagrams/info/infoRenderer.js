@@ -15,7 +15,7 @@ export const draw = (text, id, version, diagObj) => {
   try {
     // const parser = infoParser.parser;
     // parser.yy = db;
-    log.debug('Renering info diagram\n' + text);
+    log.debug('Rendering info diagram\n' + text);
 
     const securityLevel = getConfig().securityLevel;
     // Handle root and Document for when rendering in sanbox mode
